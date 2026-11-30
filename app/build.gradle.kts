@@ -31,7 +31,10 @@ android {
     buildTypes {
         release {
             optimization {
-                enable = true
+                // Desactivamos temporalmente R8 para evitar
+                // el problema de memoria durante la compilación.
+                enable = false
+
                 packageScope = setOf(
                     "androidx.**",
                     "kotlin.**",
@@ -62,17 +65,24 @@ dependencies {
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.lifecycle.runtime.ktx)
 
+    // ViewModels desde Compose.
     implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.8.7")
+
     // Room: persistencia local mediante SQLite.
     implementation(libs.androidx.room.runtime)
-
-    // Integración de Room con Kotlin y corrutinas.
     implementation(libs.androidx.room.ktx)
-
-    // Genera el código que Room necesita durante la compilación.
     ksp(libs.androidx.room.compiler)
 
-    // Dependencias de pruebas originales.
+    // Retrofit: conexión con nuestra API REST.
+    implementation("com.squareup.retrofit2:retrofit:2.11.0")
+
+    // Convierte las respuestas JSON en objetos Kotlin.
+    implementation("com.squareup.retrofit2:converter-gson:2.11.0")
+
+    // Cliente HTTP para realizar las peticiones.
+    implementation("com.squareup.okhttp3:okhttp:4.12.0")
+
+    // Dependencias de pruebas.
     testImplementation(libs.junit)
     androidTestImplementation(platform(libs.androidx.compose.bom))
     androidTestImplementation(libs.androidx.compose.ui.test.junit4)
