@@ -14,6 +14,8 @@ import cl.duoc.esfocar.screens.GestionModulosScreen
 import cl.duoc.esfocar.screens.CrearCuestionarioScreen
 import cl.duoc.esfocar.screens.ResultadosScreen
 import cl.duoc.esfocar.screens.ListaCuestionariosScreen
+import cl.duoc.esfocar.screens.AdministrarCuestionariosScreen
+import cl.duoc.esfocar.screens.EditarCuestionarioScreen
 
 // Elementos de diseño de Jetpack Compose.
 import androidx.compose.foundation.layout.Arrangement
@@ -101,7 +103,9 @@ private enum class Pantalla {
     Profesor,
     GestionModulos,
     CrearCuestionario,
-    Resultados
+    Resultados,
+    AdministrarCuestionarios,
+    EditarCuestionario
 }
 
 // ----------------------------------------------------
@@ -198,6 +202,11 @@ fun FormaApp() {
         mutableStateOf("")
     }
 
+    // Guarda el correo del usuario que inició sesión.
+    var correoUsuario by remember {
+        mutableStateOf("")
+    }
+
     // Guarda el rol del usuario que inició sesión.
     // Puede ser ESTUDIANTE o PROFESOR.
     var rolUsuario by remember {
@@ -220,6 +229,11 @@ fun FormaApp() {
 
     // Guarda el ID del cuestionario seleccionado.
     var cuestionarioSeleccionadoId by remember {
+        mutableStateOf<Int?>(null)
+    }
+
+    // Guarda el ID del cuestionario que se desea editar.
+    var cuestionarioEditarId by remember {
         mutableStateOf<Int?>(null)
     }
 
@@ -278,6 +292,9 @@ fun FormaApp() {
                         // Guarda el nombre para mostrarlo en el menú.
                         nombreUsuario = usuario.nombre
 
+                        //Guarda correo para mostrar
+                        correoUsuario = usuario.correo
+
                         // Guarda el rol para mostrar las opciones correspondientes.
                         rolUsuario = usuario.rol
 
@@ -332,6 +349,9 @@ fun FormaApp() {
 
                         // Guarda el nombre para mostrarlo en el menú.
                         nombreUsuario = nombre
+
+                        //Guarda correo
+                        correoUsuario = correo
 
                         // Guarda el rol de la cuenta recién creada.
                         rolUsuario = nuevoUsuario.rol
@@ -494,6 +514,7 @@ fun FormaApp() {
                             sesionIniciada = false
                             esRegistroAuth = false
                             nombreUsuario = ""
+                            correoUsuario = ""
                             rolUsuario = ""
                             errorAuth = null
 
@@ -601,6 +622,8 @@ fun FormaApp() {
                         if (id != null) {
                             ResponderCuestionarioScreen(
                                 cuestionarioId = id,
+                                nombreAlumno = nombreUsuario,
+                                correoAlumno = correoUsuario,
                                 onVolver = {
                                     pantalla = Pantalla.Cuestionario
                                 }
@@ -639,10 +662,7 @@ fun FormaApp() {
                         }
                     }
 
-
-
-
-                        // Pantalla principal del profesor.
+                    // Pantalla principal del profesor.
                     Pantalla.Profesor -> {
 
                         // Comprueba que el usuario tenga el rol de profesor.
@@ -661,6 +681,11 @@ fun FormaApp() {
                                     pantalla = Pantalla.CrearCuestionario
                                 },
 
+                                // Abre la pantalla para administrar cuestionarios.
+                                onAdministrarCuestionarios = {
+                                    pantalla = Pantalla.AdministrarCuestionarios
+                                },
+
                                 // Abre la pantalla de resultados.
                                 onResultados = {
                                     pantalla = Pantalla.Resultados
@@ -674,7 +699,7 @@ fun FormaApp() {
                         }
                     }
 
-                            // Pantalla para gestionar los módulos de estudio.
+                    // Pantalla para gestionar los módulos de estudio.
                     Pantalla.GestionModulos -> {
 
                         // Muestra los módulos y permite volver al menú del profesor.
@@ -687,7 +712,7 @@ fun FormaApp() {
                         )
                     }
 
-                        // Pantalla para crear cuestionarios.
+                    // Pantalla para crear cuestionarios.
                     Pantalla.CrearCuestionario -> {
 
                         // Muestra el formulario para crear preguntas.
@@ -700,7 +725,7 @@ fun FormaApp() {
                         )
                     }
 
-                        // Pantalla para consultar los resultados.
+                    // Pantalla para consultar los resultados.
                     Pantalla.Resultados -> {
 
                         // Muestra los resultados de ejemplo.
@@ -713,6 +738,57 @@ fun FormaApp() {
                         )
                     }
 
+                    // Pantalla para administrar los cuestionarios existentes.
+                    Pantalla.AdministrarCuestionarios -> {
+
+                        // Comprueba que el usuario tenga el rol de profesor.
+                        if (rolUsuario == "PROFESOR") {
+
+                            AdministrarCuestionariosScreen(
+                                onVolver = {
+                                    // Regresa al menú principal del profesor.
+                                    pantalla = Pantalla.Profesor
+                                },
+                                onEditarCuestionario = { id ->
+
+                                    // Guarda el ID del cuestionario seleccionado.
+                                    cuestionarioEditarId = id
+
+                                    // Abre la pantalla de edición.
+                                    pantalla = Pantalla.EditarCuestionario
+                                }
+                            )
+
+                        } else {
+
+                            // Si no es profesor, regresa al inicio.
+                            pantalla = Pantalla.Inicio
+                        }
+                    }
+
+                    // Pantalla para editar un cuestionario.
+                    Pantalla.EditarCuestionario -> {
+
+                        val id = cuestionarioEditarId
+
+                        // Comprueba el rol y que exista un ID seleccionado.
+                        if (rolUsuario == "PROFESOR" && id != null) {
+
+                            EditarCuestionarioScreen(
+                                cuestionarioId = id,
+                                onVolver = {
+
+                                    // Regresa a la administración de cuestionarios.
+                                    pantalla = Pantalla.AdministrarCuestionarios
+                                }
+                            )
+
+                        } else {
+
+                            // Si no hay ID o no tiene permiso, vuelve al menú del profesor.
+                            pantalla = Pantalla.Profesor
+                        }
+                    }
                 }
             }
         }
