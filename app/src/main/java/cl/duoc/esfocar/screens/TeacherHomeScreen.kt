@@ -48,6 +48,7 @@ private val Fondo = Color(0xFFF6F7F3)
 fun TeacherHomeScreen(
     onModulos: () -> Unit = {},
     onCuestionarios: () -> Unit = {},
+    onAdministrarCuestionarios: () -> Unit = {},
     onResultados: () -> Unit = {}
 ) {
     // Permite desplazarse por la pantalla si el contenido es largo.
@@ -92,6 +93,16 @@ fun TeacherHomeScreen(
             titulo = "Crear cuestionarios",
             descripcion = "Agregar preguntas y alternativas",
             alPulsar = onCuestionarios
+        )
+
+        Spacer(modifier = Modifier.height(15.dp))
+
+        // NUEVO: Acceso a la administración de cuestionarios.
+        // Permite editar o eliminar cuestionarios que ya fueron creados.
+        TarjetaProfesor(
+            titulo = "Administrar cuestionarios",
+            descripcion = "Editar o eliminar cuestionarios existentes",
+            alPulsar = onAdministrarCuestionarios
         )
 
         Spacer(modifier = Modifier.height(15.dp))
@@ -342,6 +353,7 @@ private fun SeccionAyuda() {
                     Text(
                         text = "• Gestiona los módulos de estudio.\n" +
                                 "• Crea cuestionarios para los estudiantes.\n" +
+                                "• Administra, edita o elimina cuestionarios.\n" +
                                 "• Consulta los resultados obtenidos.\n" +
                                 "• Selecciona material de apoyo en PDF o Word.",
                         color = Verde
