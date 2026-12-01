@@ -16,6 +16,8 @@ import cl.duoc.esfocar.screens.ResultadosScreen
 import cl.duoc.esfocar.screens.ListaCuestionariosScreen
 import cl.duoc.esfocar.screens.AdministrarCuestionariosScreen
 import cl.duoc.esfocar.screens.EditarCuestionarioScreen
+import cl.duoc.esfocar.screens.PracticaExternaScreen
+import cl.duoc.esfocar.screens.EstudioScreen
 
 // Elementos de diseño de Jetpack Compose.
 import androidx.compose.foundation.layout.Arrangement
@@ -105,7 +107,8 @@ private enum class Pantalla {
     CrearCuestionario,
     Resultados,
     AdministrarCuestionarios,
-    EditarCuestionario
+    EditarCuestionario,
+    PracticaExterna
 }
 
 // ----------------------------------------------------
@@ -596,6 +599,16 @@ fun FormaApp() {
                         },
                         onCuestionario = {
                             pantalla = Pantalla.Cuestionario
+                        },
+                        onPracticaExterna = {
+                            pantalla = Pantalla.PracticaExterna
+                        }
+                    )
+
+                    // Pantalla de práctica con preguntas de una API externa.
+                    Pantalla.PracticaExterna -> PracticaExternaScreen(
+                        onVolver = {
+                            pantalla = Pantalla.Inicio
                         }
                     )
 
@@ -797,69 +810,6 @@ fun FormaApp() {
 
 
 // ----------------------------------------------------
-// 7. PANTALLA DE ESTUDIO
-// Por ahora muestra un módulo de ejemplo.
-// ----------------------------------------------------
-@Composable
-fun EstudioScreen(onVolver: () -> Unit) {
-
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(20.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
-    ) {
-
-        Text(
-            text = "Módulos de estudio",
-            fontSize = 27.sp,
-            fontWeight = FontWeight.Bold,
-            color = VerdeForma
-        )
-
-        Text(
-            text = "Selecciona un contenido para comenzar a repasar."
-        )
-
-        // Tarjeta que representa el primer módulo.
-        Card(
-            colors = CardDefaults.cardColors(
-                containerColor = VerdeClaro
-            )
-        ) {
-            Column(
-                modifier = Modifier.padding(18.dp)
-            ) {
-                Text(
-                    text = "Módulo 1: Repaso de contenidos",
-                    fontWeight = FontWeight.Bold,
-                    color = VerdeForma
-                )
-
-                Spacer(modifier = Modifier.height(8.dp))
-
-                Text(
-                    text = "Aquí incorporaremos material de estudio " +
-                            "y contenidos educativos."
-                )
-            }
-        }
-
-        // Regresa a la pantalla de inicio.
-        Button(
-            onClick = onVolver,
-            colors = ButtonDefaults.buttonColors(
-                containerColor = VerdeForma,
-                contentColor = Color.White
-            )
-        ) {
-            Text("Volver al inicio")
-        }
-    }
-}
-
-// ----------------------------------------------------
 // 8. PANTALLA DE CUESTIONARIO
 // Permite seleccionar una respuesta y comprobarla.
 // ----------------------------------------------------
@@ -1008,3 +958,4 @@ fun CuestionarioScreen(onVolver: () -> Unit) {
         }
     }
 }
+

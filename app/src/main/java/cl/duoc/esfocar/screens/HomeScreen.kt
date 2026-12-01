@@ -40,8 +40,9 @@ private val FondoForma = Color(0xFFF6F7F3)
 @Composable
 fun HomeScreen(
     onEstudio: () -> Unit,
-    onCuestionario: () -> Unit
-) {
+    onCuestionario: () -> Unit,
+    onPracticaExterna: () -> Unit
+){
     // Surface es el contenedor principal de la pantalla.
     Surface(
         modifier = Modifier.fillMaxSize(), // Ocupa todo el espacio disponible.
@@ -134,12 +135,20 @@ fun HomeScreen(
                 onClick = onCuestionario
             )
 
+            OpcionCard(
+                titulo = "Práctica adicional",
+                descripcion = "Responde preguntas de conocimiento general.",
+                textoBoton = "Practicar ahora",
+                onClick = onPracticaExterna
+            )
+
             Text(
                 text = "Aprender · Practicar · Mejorar",
                 color = VerdeForma,
                 fontSize = 17.sp,
                 fontWeight = FontWeight.Medium
             )
+
         }
     }
 }
