@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -17,6 +18,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -47,6 +49,7 @@ private val DoradoAuth = Color(0xFFC6A34A)
 fun AuthScreen(
     esRegistro: Boolean, // true muestra el registro; false muestra el inicio de sesión.
     mensajeError: String?, // Error que puede enviar MainActivity.
+    cargando: Boolean = false, // Indica si hay una petición de red en curso.
 
     // Función que recibe el correo y la contraseña al iniciar sesión.
     onIniciarSesion: (String, String) -> Unit,
@@ -58,7 +61,6 @@ fun AuthScreen(
     onCambiarModo: () -> Unit
 ) {
     // Estados que guardan lo escrito en los campos.
-    // rememberSaveable ayuda a conservarlos ante cambios de configuración.
     var nombre by rememberSaveable { mutableStateOf("") }
     var correo by rememberSaveable { mutableStateOf("") }
     var clave by rememberSaveable { mutableStateOf("") }
@@ -133,7 +135,8 @@ fun AuthScreen(
                         },
                         label = { Text("Nombre completo") },
                         modifier = Modifier.fillMaxWidth(),
-                        singleLine = true
+                        singleLine = true,
+                        enabled = !cargando
                     )
                 }
 
@@ -146,7 +149,8 @@ fun AuthScreen(
                     },
                     label = { Text("Correo electrónico") },
                     modifier = Modifier.fillMaxWidth(),
-                    singleLine = true
+                    singleLine = true,
+                    enabled = !cargando
                 )
 
                 // Campo de contraseña: oculta los caracteres escritos.
@@ -159,7 +163,8 @@ fun AuthScreen(
                     label = { Text("Contraseña") },
                     visualTransformation = PasswordVisualTransformation(),
                     modifier = Modifier.fillMaxWidth(),
-                    singleLine = true
+                    singleLine = true,
+                    enabled = !cargando
                 )
 
                 // La confirmación de contraseña solo aparece al registrarse.
@@ -173,7 +178,8 @@ fun AuthScreen(
                         label = { Text("Confirmar contraseña") },
                         visualTransformation = PasswordVisualTransformation(),
                         modifier = Modifier.fillMaxWidth(),
-                        singleLine = true
+                        singleLine = true,
+                        enabled = !cargando
                     )
                 }
 
@@ -190,10 +196,8 @@ fun AuthScreen(
                 // Botón principal para registrarse o iniciar sesión.
                 Button(
                     onClick = {
-                        // Elimina espacios del correo y lo convierte a minúsculas.
                         val email = correo.trim().lowercase()
 
-                        // Valida los datos antes de enviarlos a MainActivity.
                         errorLocal = when {
                             esRegistro && nombre.isBlank() ->
                                 "Ingresa tu nombre completo."
@@ -212,29 +216,33 @@ fun AuthScreen(
                             esRegistro && clave != confirmarClave ->
                                 "Las contraseñas no coinciden."
 
-                            // Si no se cumple ninguna condición, no hay error.
                             else -> null
                         }
 
-                        // Solo continúa cuando todas las validaciones son correctas.
                         if (errorLocal == null) {
                             if (esRegistro) {
-                                // Envía los tres datos para registrar al usuario.
                                 onRegistrarse(nombre.trim(), email, clave)
                             } else {
-                                // Envía el correo y la contraseña para iniciar sesión.
                                 onIniciarSesion(email, clave)
                             }
                         }
                     },
                     modifier = Modifier.fillMaxWidth(),
+                    enabled = !cargando,
                     colors = ButtonDefaults.buttonColors(
                         containerColor = VerdeAuth,
                         contentColor = Color.White
                     )
                 ) {
-                    // Cambia el texto según el modo del formulario.
-                    Text(if (esRegistro) "Registrarme" else "Entrar")
+                    if (cargando) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(24.dp),
+                            color = Color.White,
+                            strokeWidth = 2.dp
+                        )
+                    } else {
+                        Text(if (esRegistro) "Registrarme" else "Entrar")
+                    }
                 }
 
                 // Botón secundario para alternar entre registro e inicio de sesión.
@@ -243,6 +251,7 @@ fun AuthScreen(
                         errorLocal = null
                         onCambiarModo()
                     },
+                    enabled = !cargando,
                     modifier = Modifier.align(Alignment.CenterHorizontally)
                 ) {
                     Text(
