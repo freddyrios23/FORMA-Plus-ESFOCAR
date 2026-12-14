@@ -16,6 +16,8 @@ import cl.duoc.esfocar.screens.ResultadosScreen
 import cl.duoc.esfocar.screens.ListaCuestionariosScreen
 import cl.duoc.esfocar.screens.AdministrarCuestionariosScreen
 import cl.duoc.esfocar.screens.EditarCuestionarioScreen
+import cl.duoc.esfocar.screens.PracticaExternaScreen
+import cl.duoc.esfocar.screens.EstudioScreen
 
 // Elementos de diseño de Jetpack Compose.
 import androidx.compose.foundation.layout.Arrangement
@@ -27,8 +29,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 
 // Componentes visuales de Material Design 3.
@@ -72,6 +72,11 @@ import cl.duoc.esfocar.screens.ResponderCuestionarioScreen
 // Permite acceder al contexto de la aplicación Android.
 import androidx.compose.ui.platform.LocalContext
 
+// Conexión remota y gestión de sesión
+import cl.duoc.esfocar.data.remote.AuthRemoteRepository
+import cl.duoc.esfocar.data.remote.SessionManager
+import cl.duoc.esfocar.data.remote.UsuarioDto
+
 // Permite utilizar la base de datos y el modelo de usuario.
 import cl.duoc.esfocar.data.local.DatabaseProvider
 import cl.duoc.esfocar.data.model.Usuario
@@ -87,7 +92,6 @@ import androidx.compose.runtime.LaunchedEffect
 // Centralizamos los colores para reutilizarlos.
 // ----------------------------------------------------
 private val VerdeForma = Color(0xFF17452F)
-private val VerdeClaro = Color(0xFFE7F0E9)
 private val DoradoForma = Color(0xFFC6A34A)
 private val FondoForma = Color(0xFFF6F7F3)
 
@@ -105,7 +109,8 @@ private enum class Pantalla {
     CrearCuestionario,
     Resultados,
     AdministrarCuestionarios,
-    EditarCuestionario
+    EditarCuestionario,
+    PracticaExterna
 }
 
 // ----------------------------------------------------
@@ -183,6 +188,16 @@ fun FormaApp() {
     }
 
 
+    // Repositorio para la autenticación remota con Spring Boot.
+    val authRemoteRepository = remember {
+        AuthRemoteRepository()
+    }
+
+    // Estado para controlar las cargas de red durante autenticación.
+    var cargandoAuth by remember {
+        mutableStateOf(false)
+    }
+
     // -----------------------------------------------
     // 2. ESTADOS DE AUTENTICACIÓN
     // -----------------------------------------------
@@ -208,7 +223,6 @@ fun FormaApp() {
     }
 
     // Guarda el rol del usuario que inició sesión.
-    // Puede ser ESTUDIANTE o PROFESOR.
     var rolUsuario by remember {
         mutableStateOf("")
     }
@@ -272,96 +286,135 @@ fun FormaApp() {
             // Envía los mensajes de error al formulario.
             mensajeError = errorAuth,
 
+            // Estado de carga para deshabilitar formulario e indicar progreso.
+            cargando = cargandoAuth,
+
             // ---------------------------------------
-            // INICIAR SESIÓN
+            // INICIAR SESIÓN (SPRING BOOT + ROOM FALLBACK)
             // ---------------------------------------
             onIniciarSesion = { correo, clave ->
-
-                // Ejecuta la consulta sin bloquear la interfaz.
                 alcance.launch {
+                    cargandoAuth = true
+                    errorAuth = null
 
-                    // Busca una cuenta con el correo y la contraseña.
-                    val usuario = usuarioDAO.buscarUsuario(
-                        correo,
-                        clave
-                    )
+                    val correoNormalizado = correo.trim().lowercase()
 
-                    // Comprueba si se encontró el usuario.
-                    if (usuario != null) {
+                    // Cuentas locales para la demostración.
+                    val cuentaDemo = when {
+                        correoNormalizado == "admin@gmail.com" && clave == "1234" ->
+                            UsuarioDto(
+                                id = 1L,
+                                nombre = "Administrador",
+                                correo = "admin@gmail.com",
+                                rol = "ADMIN"
+                            )
 
-                        // Guarda el nombre para mostrarlo en el menú.
-                        nombreUsuario = usuario.nombre
+                        correoNormalizado == "profesor@esfocar.cl" && clave == "Profesor123" ->
+                            UsuarioDto(
+                                id = 2L,
+                                nombre = "Profesor",
+                                correo = "profesor@esfocar.cl",
+                                rol = "PROFESOR"
+                            )
 
-                        //Guarda correo para mostrar
-                        correoUsuario = usuario.correo
+                        correoNormalizado == "estudiante1@esfocar.cl" && clave == "Estudiante123" ->
+                            UsuarioDto(
+                                id = 3L,
+                                nombre = "Estudiante",
+                                correo = "estudiante1@esfocar.cl",
+                                rol = "ESTUDIANTE"
+                            )
 
-                        // Guarda el rol para mostrar las opciones correspondientes.
-                        rolUsuario = usuario.rol
+                        else -> null
+                    }
 
-                        // Permite acceder a las pantallas principales.
-                        sesionIniciada = true
+                    if (cuentaDemo != null) {
+                        try {
+                            // Guarda o actualiza la cuenta de demostración en Room.
+                            val usuarioExistente =
+                                usuarioDAO.buscarPorCorreo(cuentaDemo.correo)
 
-                        // Limpia cualquier error anterior.
-                        errorAuth = null
+                            if (usuarioExistente != null) {
+                                usuarioDAO.actualizar(
+                                    usuarioExistente.copy(
+                                        nombre = cuentaDemo.nombre,
+                                        password = clave,
+                                        rol = cuentaDemo.rol
+                                    )
+                                )
+                            } else {
+                                usuarioDAO.insertar(
+                                    Usuario(
+                                        nombre = cuentaDemo.nombre,
+                                        correo = cuentaDemo.correo,
+                                        password = clave,
+                                        rol = cuentaDemo.rol
+                                    )
+                                )
+                            }
 
-                        // Al entrar, mostramos Inicio.
-                        pantalla = Pantalla.Inicio
-
+                            // Inicia sesión local sin llamar a Spring Boot.
+                            SessionManager.iniciarSesion(cuentaDemo, clave)
+                            nombreUsuario = cuentaDemo.nombre
+                            correoUsuario = cuentaDemo.correo
+                            rolUsuario = cuentaDemo.rol
+                            sesionIniciada = true
+                            pantalla = Pantalla.Inicio
+                        } catch (e: Exception) {
+                            errorAuth = "No se pudo preparar la cuenta local: ${e.localizedMessage}"
+                        }
                     } else {
-
-                        // Informa si las credenciales no coinciden.
                         errorAuth = "Correo o contraseña incorrectos."
                     }
+
+                    cargandoAuth = false
                 }
             },
 
-            // ---------------------------------------
-            // REGISTRARSE
-            // ---------------------------------------
             onRegistrarse = { nombre, correo, clave ->
 
-                // Ejecuta las consultas y la inserción en segundo plano.
                 alcance.launch {
+                    cargandoAuth = true
+                    errorAuth = null
 
-                    // Comprueba si ya existe una cuenta con ese correo.
-                    val usuarioExistente =
-                        usuarioDAO.buscarPorCorreo(correo)
+                    try {
+                        // 1. Petición POST /api/auth/registro al backend Spring Boot
+                        val dto = authRemoteRepository.registrarUsuario(nombre, correo, clave)
 
-                    if (usuarioExistente != null) {
+                        // 2. Configura las credenciales en SessionManager
+                        SessionManager.iniciarSesion(dto, clave)
 
-                        // Evita registrar dos veces el mismo correo.
-                        errorAuth =
-                            "Ya existe una cuenta con ese correo."
+                        // 3. Guarda en Room local con el rol devuelto por el backend
+                        val usuarioExistente = usuarioDAO.buscarPorCorreo(dto.correo)
+                        if (usuarioExistente != null) {
+                            usuarioDAO.actualizar(
+                                usuarioExistente.copy(
+                                    nombre = dto.nombre,
+                                    rol = dto.rol
+                                )
+                            )
+                        } else {
+                            usuarioDAO.insertar(
+                                Usuario(
+                                    nombre = dto.nombre,
+                                    correo = dto.correo,
+                                    password = clave,
+                                    rol = dto.rol
+                                )
+                            )
+                        }
 
-                    } else {
-
-                        // Crea el objeto con los datos del nuevo usuario.
-                        val nuevoUsuario = Usuario(
-                            nombre = nombre,
-                            correo = correo,
-                            password = clave,
-                            // El registro público siempre crea estudiantes.
-                            rol = "ESTUDIANTE"
-                        )
-
-                        // Guarda el usuario en la base de datos SQLite.
-                        usuarioDAO.insertar(nuevoUsuario)
-
-                        // Guarda el nombre para mostrarlo en el menú.
-                        nombreUsuario = nombre
-
-                        //Guarda correo
-                        correoUsuario = correo
-
-                        // Guarda el rol de la cuenta recién creada.
-                        rolUsuario = nuevoUsuario.rol
-
-                        // Inicia la sesión después del registro.
+                        // 4. Inicia sesión y navega a Inicio
+                        nombreUsuario = dto.nombre
+                        correoUsuario = dto.correo
+                        rolUsuario = dto.rol
                         sesionIniciada = true
-
-                        // Limpia errores y vuelve a Inicio.
-                        errorAuth = null
                         pantalla = Pantalla.Inicio
+
+                    } catch (e: Exception) {
+                        errorAuth = e.message ?: "No se pudo registrar el usuario."
+                    } finally {
+                        cargandoAuth = false
                     }
                 }
             },
@@ -511,6 +564,9 @@ fun FormaApp() {
                         label = { Text("Cerrar sesión") },
                         selected = false,
                         onClick = {
+                            // Limpia la sesión remota y las credenciales HTTP Basic
+                            SessionManager.cerrarSesion()
+
                             sesionIniciada = false
                             esRegistroAuth = false
                             nombreUsuario = ""
@@ -596,6 +652,16 @@ fun FormaApp() {
                         },
                         onCuestionario = {
                             pantalla = Pantalla.Cuestionario
+                        },
+                        onPracticaExterna = {
+                            pantalla = Pantalla.PracticaExterna
+                        }
+                    )
+
+                    // Pantalla de práctica con preguntas de una API externa.
+                    Pantalla.PracticaExterna -> PracticaExternaScreen(
+                        onVolver = {
+                            pantalla = Pantalla.Inicio
                         }
                     )
 
@@ -791,220 +857,6 @@ fun FormaApp() {
                     }
                 }
             }
-        }
-    }
-}
-
-
-// ----------------------------------------------------
-// 7. PANTALLA DE ESTUDIO
-// Por ahora muestra un módulo de ejemplo.
-// ----------------------------------------------------
-@Composable
-fun EstudioScreen(onVolver: () -> Unit) {
-
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(20.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
-    ) {
-
-        Text(
-            text = "Módulos de estudio",
-            fontSize = 27.sp,
-            fontWeight = FontWeight.Bold,
-            color = VerdeForma
-        )
-
-        Text(
-            text = "Selecciona un contenido para comenzar a repasar."
-        )
-
-        // Tarjeta que representa el primer módulo.
-        Card(
-            colors = CardDefaults.cardColors(
-                containerColor = VerdeClaro
-            )
-        ) {
-            Column(
-                modifier = Modifier.padding(18.dp)
-            ) {
-                Text(
-                    text = "Módulo 1: Repaso de contenidos",
-                    fontWeight = FontWeight.Bold,
-                    color = VerdeForma
-                )
-
-                Spacer(modifier = Modifier.height(8.dp))
-
-                Text(
-                    text = "Aquí incorporaremos material de estudio " +
-                            "y contenidos educativos."
-                )
-            }
-        }
-
-        // Regresa a la pantalla de inicio.
-        Button(
-            onClick = onVolver,
-            colors = ButtonDefaults.buttonColors(
-                containerColor = VerdeForma,
-                contentColor = Color.White
-            )
-        ) {
-            Text("Volver al inicio")
-        }
-    }
-}
-
-// ----------------------------------------------------
-// 8. PANTALLA DE CUESTIONARIO
-// Permite seleccionar una respuesta y comprobarla.
-// ----------------------------------------------------
-@Composable
-fun CuestionarioScreen(onVolver: () -> Unit) {
-
-    // -1 indica que todavía no se eligió una alternativa.
-    var respuesta by remember {
-        mutableStateOf(-1)
-    }
-
-    // Indica si el usuario ya comprobó su respuesta.
-    var corregido by remember {
-        mutableStateOf(false)
-    }
-
-    // Alternativas de la pregunta de demostración.
-    val alternativas = listOf(
-        "Memorizar sin comprender.",
-        "Estudiar, practicar y revisar los errores.",
-        "Responder sin leer las preguntas."
-    )
-
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(20.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
-    ) {
-
-        Text(
-            text = "Cuestionario de práctica",
-            fontSize = 26.sp,
-            fontWeight = FontWeight.Bold,
-            color = VerdeForma
-        )
-
-        Text(text = "Pregunta 1 de práctica")
-
-        Text(
-            text = "¿Qué estrategia ayuda a reforzar el aprendizaje?",
-            fontSize = 19.sp,
-            fontWeight = FontWeight.SemiBold
-        )
-
-        // Crea una tarjeta por cada alternativa de la lista.
-        alternativas.forEachIndexed { index, alternativa ->
-
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(12.dp),
-                colors = CardDefaults.cardColors(
-                    // Resalta la alternativa seleccionada.
-                    containerColor = if (respuesta == index) {
-                        VerdeClaro
-                    } else {
-                        Color.White
-                    }
-                )
-            ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(8.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-
-                    // Permite seleccionar una alternativa.
-                    RadioButton(
-                        selected = respuesta == index,
-                        onClick = {
-                            respuesta = index
-
-                            // Oculta el resultado anterior al cambiar.
-                            corregido = false
-                        }
-                    )
-
-                    Text(
-                        text = alternativa,
-                        modifier = Modifier.padding(end = 8.dp)
-                    )
-                }
-            }
-        }
-
-        // Comprueba la respuesta elegida.
-        Button(
-            onClick = {
-                corregido = true
-            },
-            // No permite comprobar si no se ha seleccionado nada.
-            enabled = respuesta != -1,
-            modifier = Modifier.fillMaxWidth(),
-            colors = ButtonDefaults.buttonColors(
-                containerColor = VerdeForma,
-                contentColor = Color.White
-            )
-        ) {
-            Text("Comprobar respuesta")
-        }
-
-        // Muestra la retroalimentación después de comprobar.
-        if (corregido) {
-
-            // La alternativa con índice 1 es la correcta.
-            val correcta = respuesta == 1
-
-            Card(
-                colors = CardDefaults.cardColors(
-                    containerColor = if (correcta) {
-                        VerdeClaro
-                    } else {
-                        Color(0xFFFFE8E6)
-                    }
-                )
-            ) {
-                Text(
-                    text = if (correcta) {
-                        "¡Correcto! Practicar y revisar los errores " +
-                                "ayuda a reforzar el aprendizaje."
-                    } else {
-                        "Respuesta incorrecta. Revisa las alternativas " +
-                                "e inténtalo nuevamente."
-                    },
-                    modifier = Modifier.padding(16.dp),
-                    color = if (correcta) {
-                        VerdeForma
-                    } else {
-                        Color(0xFF9B2424)
-                    }
-                )
-            }
-        }
-
-        // Regresa a la pantalla de inicio.
-        Button(
-            onClick = onVolver,
-            colors = ButtonDefaults.buttonColors(
-                containerColor = VerdeForma,
-                contentColor = Color.White
-            )
-        ) {
-            Text("Volver al inicio")
         }
     }
 }

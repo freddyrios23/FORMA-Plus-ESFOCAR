@@ -92,4 +92,13 @@ dependencies {
     // Herramientas de depuración.
     debugImplementation(libs.androidx.compose.ui.test.manifest)
     debugImplementation(libs.androidx.compose.ui.tooling)
+
+    // Retrofit: comunicación con nuestro backend Spring Boot.
+    implementation("com.squareup.retrofit2:retrofit:2.11.0")
+
+    // Convierte las respuestas JSON en objetos Kotlin.
+    implementation("com.squareup.retrofit2:converter-gson:2.11.0")
+
+    // Cliente HTTP para gestionar las conexiones.
+    implementation("com.squareup.okhttp3:okhttp:4.12.0")
 }
